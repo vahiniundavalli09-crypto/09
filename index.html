@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Campus AI | Student Helpdesk</title>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5fb;color:#172554}
+header{background:linear-gradient(125deg,#172554,#2563eb);color:white;padding:25px 18px}
+header h1{margin:0;font-size:30px}
+header p{margin:8px 0;color:#dbeafe}
+main{max-width:850px;margin:auto;padding:14px}
+section{background:white;border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 3px 15px #17255412}
+h2{font-size:20px;margin:0 0 12px}
+button{border:0;border-radius:10px;background:#2563eb;color:white;padding:12px;font-size:15px;cursor:pointer}
+select{font:inherit;padding:9px;border:1px solid #94a3b8;border-radius:9px;background:white;color:#172554}
+.voicebar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.voicebar label{font-size:14px}
+.voicebar button{background:#1d4ed8}
+button:active{opacity:.75}
+.services{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.services button{background:#e8efff;color:#1e40af;text-align:left;font-weight:bold;min-height:48px}
+#messages{height:300px;overflow:auto;background:#f1f5fb;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.bubble{padding:10px 13px;border-radius:12px;max-width:92%;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45;background:white;align-self:flex-start}
+.user{background:#2563eb;color:white;align-self:flex-end}
+form{display:flex;gap:8px;margin-top:12px}
+input{min-width:0;flex:1;padding:12px;border:1px solid #94a3b8;border-radius:10px;font-size:16px}
+small,footer{color:#64748b}
+footer{text-align:center;padding:12px;font-size:12px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.clear{background:#e8efff;color:#1e40af;font-size:13px}
+.notice{font-size:13px;color:#475569;line-height:1.4}
+button:focus-visible,input:focus-visible{outline:3px solid #f59e0b}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>🎓 Campus AI</h1>
+<p>Raghu Engineering College · Student Helpdesk</p>
+</header>
+
+<main>
+
+<section>
+<h2>Quick services</h2>
+<div class="services" id="services"></div>
+</section>
+
+<section>
+
+<div class="head">
+<h2>🤖 College chatbot</h2>
+<button class="clear" id="clear" type="button">Clear chat</button>
+</div>
+
+<div class="voicebar">
+
+<label for="lang">Language</label>
+
+<select id="lang">
+<option value="auto">Auto (text)</option>
+<option value="te-IN">Telugu</option>
+<option value="en-IN">English</option>
+</select>
+
+<button type="button" id="mic">🎙 Voice command</button>
+
+<label>
+<input style="width:auto" type="checkbox" id="speak" checked>
+Speak answers
+</label>
+
+</div>
+
+<p class="notice" id="status" role="status">
+Voice: select your speaking language before tapping the mic.
+</p>
+
+<div id="messages" aria-live="polite"></div>
+
+<form id="chatForm">
+<input id="question"
+placeholder="Ask a college question..."
+autocomplete="off"
+aria-label="Your question">
+<button type="submit">Send</button>
+</form>
+
+<p class="notice">
+Demo FAQ assistant · Student-provided information.
+Confirm dates and policies with official college notices.
+No live data connection.
+</p>
+
+</section>
+</main>
+
+<footer>Campus AI · Hackathon prototype</footer>
+
+<script>
+
+// Frequently Asked Questions
+
+const faqs = [
+
+{
+label:'🎓 Admission process',
+keys:['admission','apply','application','eapcet'],
+answer:`Category A: Government quota through AP EAPCET counselling.
+
+1. Complete Intermediate (MPC).
+2. Apply for and write AP EAPCET.
+3. Download the rank card and register for counselling.
+4. Complete certificate verification.
+5. Enter college and branch web options.
+6. Wait for seat allotment and download the allotment order.
+7. Report to the allotted college, submit documents and complete admission.
+
+Category B: Management quota.
+
+Contact the admission office, check seat availability, submit the application and academic certificates, complete eligibility verification, pay applicable fees and confirm admission.
+
+Required documents:
+SSC and Intermediate memos, EAPCET hall ticket and rank card (where applicable), Aadhaar, caste certificate (if applicable), income certificate, study certificates, TC and passport-size photographs.
+
+Official portals:
+cets.apsche.ap.gov.in/EAPCET/
+eapcet-sche.aptonline.in/EAPCET/
+
+Verify the current counselling notification.`
+},
+
+{
+label:'🕒 College timings',
+keys:['timings','timing','lunch','lab timing','saturday','college start'],
+answer:'College: 8:30 AM – 3:00 PM. Lunch: 11:30 AM – 12:30 PM. Lab: 8:30 AM – 11:30 AM. Saturday: same as regular college hours. Confirm with the college.'
+},
+
+{
+label:'📝 Exam information',
+keys:['exam','exams','semester','mid'],
+answer:'Mid 1: 17–21 Nov 2026. Internal: 28 Dec 2026 – 8 Jan 2027. Mid 2: 18–22 Jan 2027. External: 23–30 Jan 2027. Semester: 1–10 Feb 2027. Confirm with official exam notices.'
+},
+
+{
+label:'📚 Courses & branches',
+keys:['course','courses','branch','branches','cse'],
+answer:'Courses: CSE, CSM (AI & ML), CSD (Data Science), CSC (Cyber Security), IoT, IT, CSO, ECE, EEE, Mechanical and Civil. Confirm current intake and availability with admissions.'
+},
+
+{
+label:'🏠 Hostel information',
+keys:['hostel','warden','gate'],
+answer:'Hostel options: Boys AC – Jai Shree Ram Block; boys non-AC – Tilak Block; girls AC – Jhansi Rani Bhai Block; girls non-AC – Ramya Block. Ask the hostel office about room rent, mess, Wi-Fi, water, security, deposits and availability. Verified hostel fee amounts are not yet available.'
+},
+
+{
+label:'🎁 Scholarships',
+keys:['scholarship','scholarships','reimbursement'],
+answer:'Scholarship eligibility and reimbursement depend on the scheme. Contact the college scholarship office for current details.'
+},
+
+{
+label:'📅 Admission dates',
+keys:['admission date','admission dates','deadline'],
+answer:'Student reports that the college started on 7 September 2026. This is not a verified admission deadline. Check official counselling and admission notices for dates.'
+},
+
+{
+label:'🏫 College facilities',
+keys:['facilities','facility','college facilities'],
+answer:'Facilities include labs, library, sports, hostel, cafeteria, Wi-Fi, gym, parking and security. The college conducts cultural events and festivals and offers industry collaboration and placement support. Internship and recruitment opportunities depend on the program and company.'
+},
+
+{
+label:'📜 Certificates',
+keys:['certificate','certificates','bonafide','tc'],
+answer:'Contact the college office for certificate application forms and requirements.'
+},
+
+{
+label:'📊 Attendance',
+keys:['attendance','absent','percentage'],
+answer:'Check your attendance with your class mentor or department.'
+},
+
+{
+label:'💼 Placements',
+keys:['placement','placements','company'],
+answer:'The college offers placement support, industry collaborations and campus recruitment. Company drives and eligibility vary. Contact the placement cell for current verified statistics and opportunities.'
+},
+
+{
+label:'📖 Library',
+keys:['library','books'],
+answer:'The library is beside or behind the Sports Complex (student-reported). A new library is reportedly under construction. Confirm the status with the college. Ask library staff about opening hours and borrowing.'
+},
+
+{
+label:'🚌 Transport',
+keys:['transport','bus','buses'],
+answer:'Student-reported bus routes include Vizag, Anakapalli and Bobbili. Confirm current routes, pickup points, timings and fees with the transport office.'
+},
+
+{
+label:'🏢 Office hours',
+keys:['office','office hours','office timings'],
+answer:'College office: 8:30 AM – 5:00 PM, Shivaji Block ground floor.'
+},
+
+{
+label:'📍 Location finder',
+keys:['location','where'],
+answer:'Ask where a block, lab, hostel, library, canteen, auditorium, parking or sports ground is located.'
+},
+
+{
+label:'👋 Greeting',
+keys:['hello','hi','hey'],
+answer:'Hello! Ask me about college services.'
+},
+
+{
+label:'🏫 College basics',
+keys:['college name','about college','college details','college basics'],
+answer:'Raghu Engineering College, Dakamarri, Visakhapatnam 531162. Established in 2001; autonomous, affiliated to JNTU-GV. The campus has advanced labs, sports, cultural events, industry collaborations and placement support.'
+},
+
+{
+label:'💰 Tuition fees',
+keys:['fees','fee structure','tuition'],
+answer:'Student-reported amounts: CSE, CSM, CSC, CSO ₹80,800; ECE, EEE, Mechanical ₹40,000. These are not verified. A college fee table lists ₹80,800 for convenor quota across listed B.Tech branches, with different Category B amounts. Confirm academic year, quota and all charges before paying. IT and IoT student figures not provided.'
+},
+
+{
+label:'📋 Eligibility',
+keys:['eligibility','eligible','qualification'],
+answer:'For B.Tech, generally complete Intermediate or equivalent with relevant mathematics and science subjects. Category A requires applicable AP EAPCET eligibility and counselling; Category B follows applicable management admission rules. Check the current official notification for marks and eligibility.'
+},
+
+{
+label:'📅 Admission schedule',
+keys:['admission date','admission dates','counselling date','deadline'],
+answer:'Admission dates depend on the current AP EAPCET counselling schedule and college notices. No verified dates are stored here. Check the official counselling portal or college office.'
+},
+
+{
+label:'🏠 Hostel fees & facilities',
+keys:['hostel fees','hostel fee','hostel facilities'],
+answer:'Hostels: boys AC Jai Shree Ram, non-AC Tilak; girls AC Jhansi Rani Bhai, non-AC Ramya. Student reports hygienic food and cool drinking water. Confirm room charges, mess fees and availability with the hostel office.'
+},
+
+{
+label:'🎓 Scholarship support',
+keys:['scholarship','scholarships','reimbursement'],
+answer:'Government fee reimbursement and other scholarships may be available subject to eligibility. Private scholarships depend on the provider. Confirm current schemes and deadlines with the scholarship office.'
+},
+
+{
+label:'📊 Attendance calculator',
+keys:['attendance calculator','attendance percentage','attendance'],
+answer:'Attendance percentage = attended classes ÷ conducted classes × 100. Example: 45 out of 50 = 90%. Check your department for the required minimum and official attendance.'
+},
+
+{
+label:'📜 Certificate services',
+keys:['bonafide','certificate','certificates','tc'],
+answer:'For bonafide, transfer or other certificates, contact the college office or department. Ask for the application form, required ID, processing time and any applicable fee.'
+},
+
+{
+label:'💼 Placement services',
+keys:['placement','placements','company'],
+answer:'The college offers placement support, industry collaborations and campus recruitment. Company drives and eligibility vary. Contact the placement cell for current verified statistics and opportunities.'
+},
+
+{
+label:'🚌 Transport services',
+keys:['transport','bus','buses'],
+answer:'Student-reported bus routes include Vizag, Anakapalli and Bobbili. Confirm current routes, pickup points, timings and fees with the transport office.'
+},
+
+{
+label:'📚 Library services',
+keys:['library hours','library books'],
+answer:'The library is beside or behind the Sports Complex (student-reported). A new library is reportedly under construction. Confirm the status with the college. Ask library staff about opening hours and borrowing.'
+},
+
+{
+label:'📞 College contact',
+keys:['contact','phone number','email'],
+answer:'College: 08922-248001 / 248002. Admissions: 9515127092 / 9885766942. Email: info@raghuenggcollege.in. Dakamarri, Visakhapatnam 531162. Verify contact details on the official college website.'
+},
+
+{
+label:'🗺️ Campus map',
+keys:['campus map','campus locations'],
+answer:'CSE and Python lab: Shivaji Block. ECE and Physics lab: Patel Block. Library: behind Sports Complex. Canteen: left of basketball court. Auditorium: Adi Sankara Block. Parking: in front of Shivaji Block. Sports ground: behind Tilak Block.'
+}
+
+];
+
+// Convert text into a standard format for matching.
+
+const messages = document.getElementById('messages');
+
+function add(text, cls=''){
+const el = document.createElement('div');
+el.className = 'bubble ' + cls;
+el.textContent = text;
+messages.appendChild(el);
+messages.scrollTop = messages.scrollHeight;
+}
+
+function normalize(s){
+return ' ' + s.toLowerCase()
+.replace(/[^a-z0-9\u0c00-\u0c7f]+/g,' ')
+.trim() + ' ';
+}
+
+// Exam schedule information
+
+const examDates = {
+mid1:'17–21 November 2026',
+mid2:'18–22 January 2027',
+mid:'Mid 1: 17–21 November 2026; Mid 2: 18–22 January 2027',
+semester:'1–10 February 2027',
+internal:'28 December 2026 – 8 January 2027',
+external:'23–30 January 2027'
+};
+
+// Return the requested exam schedule.
+
+function specificExam(q){
+
+let t = q.toLowerCase().replace(/[-_]/g,' ');
+let k = '';
+
+if(/mid\s*(1|i)\b/.test(t))
+k = 'mid1';
+
+else if(/mid\s*(2|ii)\b/.test(t))
+k = 'mid2';
+
+else if(/semester|semister|\bsem\b/.test(t))
+k = 'semester';
+
+else if(/internal/.test(t))
+k = 'internal';
+
+else if(/external/.test(t))
+k = 'external';
+
+else if(/\bmid\b/.test(t))
+k = 'mid';
+
+if(!k) return '';
+
+return 'Exam dates: ' + examDates[k] +
+'. Confirm with the official exam notice.';
+}
+
+// Additional Roman Telugu keywords for voice and text input.
+
+const romanKeys = {
+0:['admission process','admission ela'],
+1:['college timings','lunch time'],
+2:['exam dates','pariksha'],
+3:['branches enti'],
+4:['hostel ekkada'],
+16:['college gurinchi'],
+17:['fees entha','fee entha'],
+18:['eligibility enti'],
+19:['admission eppudu'],
+20:['hostel fees entha'],
+21:['scholarship ela'],
+22:['attendance entha'],
+23:['certificate ela'],
+24:['placements ela'],
+25:['bus ekkada'],
+26:['library timings'],
+27:['contact number'],
+28:['campus map']
+};
+
+for(const [i, keys] of Object.entries(romanKeys)){
+faqs[Number(i)].keys.push(...keys);
+}
+
+// Telugu keywords for multilingual input support.
+
+const teluguKeys = {
+0:['అడ్మిషన్'],
+1:['సమయం','లంచ్'],
+2:['పరీక్ష','ఎగ్జామ్'],
+3:['బ్రాంచ్'],
+4:['హాస్టల్'],
+5:['స్కాలర్‌షిప్'],
+11:['లైబ్రరీ'],
+13:['ఆఫీస్'],
+14:['ఎక్కడ'],
+16:['కాలేజీ వివరాలు'],
+17:['ఫీజు','ఫీజులు'],
+18:['అర్హత'],
+19:['అడ్మిషన్ తేదీ'],
+20:['హాస్టల్ ఫీజు'],
+21:['స్కాలర్‌షిప్'],
+22:['అటెండెన్స్'],
+23:['సర్టిఫికెట్'],
+24:['ప్లేస్‌మెంట్'],
+25:['బస్సు'],
+26:['లైబ్రరీ'],
+27:['సంప్రదింపు'],
+28:['మ్యాప్']
+};
+
+for(const [i, keys] of Object.entries(teluguKeys)){
+faqs[Number(i)].keys.push(...keys);
+}
+
+// Detect Telugu input.
+
+function telugu(q){
+return /[\u0c00-\u0c7f]|ekkada|ekkad|enti|eppudu|cheppu|ela|emiti|entha|undi|unnadi|kavali|lo |ki /i.test(q);
+}
+
+// Text-to-speech function.
+
+function speak(a, lang){
+
+if(!document.getElementById('speak').checked ||
+!('speechSynthesis' in window)) return;
+
+speechSynthesis.cancel();
+
+let u = new SpeechSynthesisUtterance(a);
+u.lang = lang;
+
+let v = speechSynthesis.getVoices().find(
+v => v.lang.replace('_','-').toLowerCase() === lang.toLowerCase()
+);
+
+if(v) u.voice = v;
+
+speechSynthesis.speak(u);
+}
+
+// Main chatbot function.
+
+function ask(q, forced){
+
+q = q.trim();
+
+if(!q) return;
+
+add(q,'user');
+
+let mode = document.getElementById('lang').value;
+
+let lang = forced ||
+(mode === 'auto' ?
+(telugu(q) ? 'te-IN' : 'en-IN') : mode);
+
+let n = normalize(q);
+let best = -1;
+let score = 0;
+
+// Campus location information.
+
+let places = [
+
+['Library','behind the Sports Complex','లైబ్రరీ'],
+['CSE','in Shivaji Block','CSE'],
+['ECE','in Patel Block','ECE'],
+['Python lab','in Shivaji Block','పైథాన్ ల్యాబ్'],
+['Physics lab','in Patel Block','ఫిజిక్స్ ల్యాబ్'],
+['Canteen','left of the basketball court','క్యాంటీన్'],
+['Office','on the ground floor of Shivaji Block','ఆఫీస్'],
+['Boys AC hostel','in Jai Shree Ram Block','బాయ్స్ ఏసీ హాస్టల్'],
+['Boys non AC hostel','in Tilak Block','బాయ్స్ నాన్ ఏసీ హాస్టల్'],
+['Girls AC hostel','in Jhansi Rani Bhai Block','గర్ల్స్ ఏసీ హాస్టల్'],
+['Girls non AC hostel','in Ramya Block','గర్ల్స్ నాన్ ఏసీ హాస్టల్'],
+['Auditorium','in Adi Sankara Block','ఆడిటోరియం'],
+['Parking','in front of Shivaji Block','పార్కింగ్'],
+['Sports ground','behind Tilak Block','స్పోర్ట్స్ గ్రౌండ్']
+
+];
+
+let locs = places.map(p => [p[0],p[2]]);
+let loc = -1;
+let bestLoc = 0;
+
+for(let i=0;i<locs.length;i++){
+for(let k of locs[i]){
+if(n.includes(normalize(k)) && k.length > bestLoc){
+loc = i;
+bestLoc = k.length;
+}
+}
+}
+
+let where = /where|location|ekkada|ekkad|ఎక్కడ|block|బ్లాక్/i.test(q);
+
+let a = '';
+let examAnswer = specificExam(q);
+
+if(examAnswer){
+
+a = examAnswer;
+
+}else if(
+loc >= 0 &&
+(where || /hostel|lab|హాస్టల్|ల్యాబ్/i.test(q)) &&
+!/timing|hours|సమయం/i.test(q)
+){
+
+let p = places[loc];
+a = p[0] + ' is ' + p[1] + '.';
+
+}else{
+
+// Match the question with the most relevant FAQ.
+
+for(let i=0;i<faqs.length;i++){
+
+for(let k of faqs[i].keys){
+
+let t = normalize(k);
+
+if(n.includes(t)){
+
+let s = t.trim().split(' ').length * 10 + 1;
+
+if(i === 0) s += 4;
+if(i === 4) s += 3;
+if(i === 8) s += 4;
+if(i >= 16) s += 5;
+
+if(s > score){
+best = i;
+score = s;
+}
+
+}
+}
+}
+
+a = best >= 0 ?
+faqs[best].answer :
+'I do not have that information yet. Please contact the college office.';
+
+}
+
+add(a);
+speak(a,'en-IN');
+
+}
+
+// Reset the chatbot.
+
+function reset(){
+
+messages.replaceChildren();
+
+add('Welcome! Ask in English or Telugu. I will provide answers in English.');
+
+}
+
+// Create quick service buttons.
+
+const services = document.getElementById('services');
+
+for(const f of faqs.filter((f,i)=>i !== 15)){
+
+const b = document.createElement('button');
+
+b.type = 'button';
+b.textContent = f.label;
+
+b.addEventListener('click',()=>{
+ask(f.keys[0]);
+});
+
+services.appendChild(b);
+
+}
+
+// Handle typed questions.
+
+document.getElementById('chatForm')
+.addEventListener('submit',e=>{
+
+e.preventDefault();
+
+const input = document.getElementById('question');
+
+ask(input.value);
+input.value = '';
+
+});
+
+// Clear chat history.
+
+document.getElementById('clear')
+.addEventListener('click',reset);
+
+reset();
+
+// Voice recognition.
+
+document.getElementById('mic').onclick = ()=>{
+
+const status = document.getElementById('status');
+
+const R = window.SpeechRecognition ||
+window.webkitSpeechRecognition;
+
+if(!R){
+
+status.textContent =
+'Voice unavailable here. Try Chrome on HTTPS or type instead.';
+
+return;
+
+}
+
+let lang = document.getElementById('lang').value;
+
+if(lang === 'auto'){
+
+status.textContent =
+'Select Telugu or English for voice recognition first.';
+
+return;
+
+}
+
+let r = new R();
+
+r.lang = lang;
+r.interimResults = false;
+
+r.onstart = ()=>{
+status.textContent = 'Listening…';
+};
+
+r.onresult = e=>{
+
+let q = e.results[0][0].transcript;
+
+status.textContent = 'Heard: ' + q;
+
+ask(q,lang);
+
+};
+
+r.onerror = e=>{
+
+status.textContent =
+'Microphone error: ' + e.error +
+' (check permission and browser).';
+
+};
+
+r.onend = ()=>{
+
+if(status.textContent === 'Listening…'){
+status.textContent = 'Listening ended.';
+}
+
+};
+
+try{
+
+r.start();
+
+}catch(e){
+
+status.textContent = 'Could not start microphone.';
+
+}
+
+};
+
+</script>
+
+</body>
+</html>
